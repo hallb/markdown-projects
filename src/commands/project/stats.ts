@@ -6,6 +6,7 @@ import { resolveProjectPath } from "../../lib/project-finder.ts";
 import { getGlobalOptions } from "../../lib/command-utils.ts";
 import { readAllIssues } from "../../lib/issue-reader.ts";
 import { readAllMilestones } from "../../lib/milestone-reader.ts";
+import { createBlockedChecker } from "../../lib/computed.ts";
 import { printSuccess, printError, printTable, getFormat, verboseLog } from "../../output.ts";
 import { formatTable, STATS_SECTION_COLUMNS } from "../../lib/table.ts";
 
@@ -74,7 +75,8 @@ export function registerStatsCommand(program: Command): void {
         const totalSpent = allIssues.reduce((sum, i) => sum + (i.spent ?? 0), 0);
 
         // Blocked count
-        const blockedCount = allIssues.filter((i) => i.blockedBy.length > 0).length;
+        const isBlocked = createBlockedChecker(allIssues, config);
+        const blockedCount = allIssues.filter(isBlocked).length;
 
         // Overdue (issues with dueDate before today that aren't done)
         const today = new Date().toISOString().split("T")[0]!;

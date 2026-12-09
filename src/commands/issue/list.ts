@@ -4,7 +4,7 @@ import { readConfig } from "../../lib/config.ts";
 import { resolveProjectPath } from "../../lib/project-finder.ts";
 import { getGlobalOptions } from "../../lib/command-utils.ts";
 import { readAllIssues } from "../../lib/issue-reader.ts";
-import { enrichIssue, filterIssues, sortIssues } from "../../lib/computed.ts";
+import { enrichIssue, filterIssues, sortIssues, createBlockedChecker } from "../../lib/computed.ts";
 import type { IssueFilters } from "../../lib/computed.ts";
 import { parseCommaSeparated } from "../../lib/validators.ts";
 import { printSuccess, printError, printTable, getFormat, verboseLog } from "../../output.ts";
@@ -54,7 +54,7 @@ export function registerIssueListCommand(issueCmd: Command): void {
         if (options.dueAfter) filters.dueAfter = options.dueAfter;
         if (options.dueBefore) filters.dueBefore = options.dueBefore;
 
-        const filtered = filterIssues(allEnriched, filters);
+        const filtered = filterIssues(allEnriched, filters, createBlockedChecker(allEnriched, config));
         const sorted = sortIssues(filtered, options.sort, options.order);
 
         // Strip content and log from list output for brevity
