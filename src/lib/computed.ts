@@ -1,5 +1,6 @@
-import type { Issue, ChecklistItem } from "../types.ts";
+import type { Issue, ChecklistItem, PresetConfig } from "../types.ts";
 import type { RawIssue } from "./issue-reader.ts";
+import { getDoneStatuses, getCancelledStatuses } from "./config.ts";
 
 export function computeChecklistStats(checklist: ChecklistItem[]): {
   checklistTotal: number;
@@ -65,6 +66,30 @@ export function enrichIssue(raw: RawIssue, allIssues: RawIssue[], includeContent
   return issue;
 }
 
+// ── Blocked ──
+
+/**
+ * Builds a predicate that says whether an issue is blocked. An issue is blocked
+ * when at least one of its blockedBy issues is still open, meaning its status
+ * is outside the completed and canceled categories from settings.json. A blocker
+ * ID that matches no issue counts as open, so a typo does not unblock work.
+ */
+export function createBlockedChecker(
+  allIssues: Pick<Issue, "id" | "status">[],
+  config: PresetConfig,
+): (issue: Pick<Issue, "blockedBy">) => boolean {
+  const closedStatuses = new Set(
+    [...getDoneStatuses(config), ...getCancelledStatuses(config)].map((s) => s.toLowerCase()),
+  );
+  const statusById = new Map(allIssues.map((i) => [i.id.toLowerCase(), i.status.toLowerCase()]));
+
+  return (issue) =>
+    issue.blockedBy.some((blockerId) => {
+      const status = statusById.get(blockerId.toLowerCase());
+      return status === undefined || !closedStatuses.has(status);
+    });
+}
+
 // ── Filtering ──
 
 export interface IssueFilters {
@@ -82,7 +107,15 @@ export interface IssueFilters {
   dueBefore?: string;
 }
 
-export function filterIssues(issues: Issue[], filters: IssueFilters): Issue[] {
+/**
+ * `isBlocked` decides the `blocked` filter; build it with createBlockedChecker.
+ * Without it, any issue with a non-empty blockedBy counts as blocked.
+ */
+export function filterIssues(
+  issues: Issue[],
+  filters: IssueFilters,
+  isBlocked: (issue: Issue) => boolean = (issue) => issue.blockedBy.length > 0,
+): Issue[] {
   return issues.filter((issue) => {
     if (filters.status && filters.status.length > 0) {
       if (!filters.status.some((s) => s.toLowerCase() === issue.status.toLowerCase())) {
@@ -126,8 +159,7 @@ export function filterIssues(issues: Issue[], filters: IssueFilters): Issue[] {
     }
 
     if (filters.blocked !== undefined) {
-      const isBlocked = issue.blockedBy.length > 0;
-      if (filters.blocked !== isBlocked) return false;
+      if (filters.blocked !== isBlocked(issue)) return false;
     }
 
     if (filters.parent !== undefined) {
