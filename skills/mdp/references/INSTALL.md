@@ -28,10 +28,20 @@ mdp --version
 ## Update
 
 ```bash
+bun remove -g markdown-projects
 bun install -g github:hallb/markdown-projects
 ```
 
-Re-running the install command pulls the latest version.
+Remove first. Re-running the install command alone does not update: Bun's
+global lockfile (`~/.bun/install/global/bun.lock`) pins the commit from the
+first install and keeps reinstalling it. `mdp --version` does not change
+between commits, so check the installed commit instead:
+
+```bash
+bun pm ls -g    # markdown-projects@github:hallb/markdown-projects#<commit>
+```
+
+It should match `git ls-remote https://github.com/hallb/markdown-projects main`.
 
 ## Uninstall
 
